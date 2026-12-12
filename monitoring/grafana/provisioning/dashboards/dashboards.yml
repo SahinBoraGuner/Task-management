@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: task-management
+    folder: Task Management
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

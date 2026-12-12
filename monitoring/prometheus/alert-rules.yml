@@ -1,0 +1,37 @@
+groups:
+  - name: task-management-alerts
+    rules:
+      # The app cannot be scraped (container stopped / crashed)
+      - alert: TaskManagementDown
+        expr: up{job="task-management"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Task Management API is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for 30 seconds."
+
+      # More than 5% of requests return 5xx in the last minute
+      - alert: HighServerErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="task-management", status=~"5.."}[1m]))
+            /
+          sum(rate(http_server_requests_seconds_count{job="task-management"}[1m])) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate"
+          description: "More than 5% of requests are failing with a server error."
+
+      # 95th percentile response time above 1 second
+      - alert: SlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="task-management"}[1m]))) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow responses (p95 > 1s)"
+          description: "The 95th percentile response time has been above 1 second for 1 minute."

@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s       # default: collect metrics every 15 seconds
+  evaluation_interval: 15s   # evaluate alert rules every 15 seconds
+
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+scrape_configs:
+  # Our Spring Boot application (Micrometer exposes Prometheus format at /metrics)
+  - job_name: task-management
+    metrics_path: /metrics
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["app:8080"]   # "app" is the docker-compose service name
+        labels:
+          env: docker
+
+  # Prometheus monitoring itself
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

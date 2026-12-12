@@ -1,0 +1,95 @@
+name: task-management
+
+services:
+  # ---------- Database (PostgreSQL, same DB name the app already uses) ----------
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: taskManagement
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d taskManagement"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---------- The Spring Boot application ----------
+  app:
+    build: .
+    image: task-management:local
+    environment:
+      # Default: the postgres container above. Set DB_URL in .env to use your own database instead.
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/taskManagement}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      STUDENT_NAME: ${STUDENT_NAME:-unknown}
+      STUDENT_ID: ${STUDENT_ID:-unknown}
+    ports:
+      - "8080:8080"
+    labels:
+      logging: "alloy"          # Alloy only collects logs from containers with this label
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---------- Monitoring: Prometheus scrapes app:8080/metrics ----------
+  prometheus:
+    image: prom/prometheus:v3.4.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+
+  # ---------- Logging: Loki stores logs, Alloy ships container logs to Loki ----------
+  loki:
+    image: grafana/loki:3.5.0
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
+    ports:
+      - "3100:3100"
+
+  alloy:
+    image: grafana/alloy:v1.9.0
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "12345:12345"
+    depends_on:
+      - loki
+      - app      # start after the app container exists, otherwise its log tailer may not start
+
+  # ---------- Dashboards: Grafana reads Prometheus + Loki ----------
+  grafana:
+    image: grafana/grafana:12.0.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  pgdata:
+  grafana-data:
