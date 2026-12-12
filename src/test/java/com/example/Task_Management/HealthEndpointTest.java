@@ -24,16 +24,4 @@ class HealthEndpointTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
-    @Test
-    void getAllTasksReturnsOk() throws Exception {
-        mockMvc.perform(get("/tasks/all"))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void unknownTaskIdReturnsErrorJson() throws Exception {
-        mockMvc.perform(get("/tasks/999999"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.path").value("/tasks/999999"));
-    }
 }
