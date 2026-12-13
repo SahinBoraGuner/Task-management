@@ -25,8 +25,8 @@ services:
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/taskManagement}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      STUDENT_NAME: ${STUDENT_NAME:-unknown}
-      STUDENT_ID: ${STUDENT_ID:-unknown}
+      STUDENT_NAME: ${STUDENT_NAME:-SahinBoraGuner}
+      STUDENT_ID: ${STUDENT_ID:-20232022958}
     ports:
       - "8080:8080"
     labels:
